@@ -1,0 +1,64 @@
+name: Smart Test Selector
+description: LLM-powered intelligent test selection for CI pipelines
+
+inputs:
+  test_dir:
+    description: "Path to test directory"
+    required: true
+    default: "tests"
+  lang:
+    description: "Language: typescript, javascript, python"
+    required: false
+    default: "typescript"
+  api_key:
+    description: "OpenAI API key (or set OPENAI_API_KEY)"
+    required: false
+  model:
+    description: "LLM model to use"
+    required: false
+    default: "gpt-4o-mini"
+  dry_run:
+    description: "Skip LLM call, use heuristics only"
+    required: false
+    default: "false"
+
+outputs:
+  selected_tests:
+    description: "Space-separated list of recommended test files"
+    value: ${{ steps.select.outputs.selected_tests }}
+  reason:
+    description: "Human-readable reason for selection"
+    value: ${{ steps.select.outputs.reason }}
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+
+    - name: Install
+      working-directory: ${{ github.action_path }}
+      run: npm ci --silent
+
+    - name: Run selection
+      id: select
+      working-directory: ${{ github.action_path }}
+      env:
+        OPENAI_API_KEY: ${{ inputs.api_key || env.OPENAI_API_KEY }}
+        INPUT_TEST_DIR: ${{ inputs.test_dir }}
+        INPUT_LANG: ${{ inputs.lang }}
+        INPUT_MODEL: ${{ inputs.model }}
+      run: |
+        ARGS="--test-dir $INPUT_TEST_DIR --lang $INPUT_LANG --model $INPUT_MODEL --output json"
+        if [ "${{ inputs.dry_run }}" == "true" ]; then
+          ARGS="$ARGS --dry-run"
+        fi
+        DIFF=$(git diff ${{ github.event.pull_request.base.sha }} ${{ github.sha }})
+        echo "$DIFF" | node dist/cli.js $ARGS > /tmp/selection.json
+        SELECTED=$(node -e "const d=require('/tmp/selection.json'); console.log(d.recommended.join(' '))")
+        REASON=$(node -e "const d=require('/tmp/selection.json'); console.log(d.reason)")
+        echo "selected_tests=$SELECTED" >> $GITHUB_OUTPUT
+        echo "reason=$REASON" >> $GITHUB_OUTPUT
+        cat /tmp/selection.json

@@ -1,0 +1,23 @@
+{
+  "name": "smart-test-selector",
+  "version": "0.1.0",
+  "description": "LLM-powered intelligent test suite selector for CI pipelines",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "cli": "tsx src/cli.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "openai": "^4.77.0",
+    "ts-morph": "^25.0.1",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  }
+}
